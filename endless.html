@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A calendar with no first or last year</title>
+<!-- A CALENDAR WITH NO FIRST OR LAST YEAR (25 Dec 2026; Tom: "how about the dials in calandar", then "yes, build the calendar
+     dial"). archive/dial-calendar.html runs over one century, 2000 to 2100, because a list had to be given its length. Here no
+     length is given. Home is now, at the top; the past lies on one side of it and the future on the other; and all of time is on
+     the first dial, between the two feet.
+
+     WHAT IT JOINS. horizon.html has no end and keeps nothing: far out it tells a place only as a ratio. The list dial keeps your
+     place and goes on from there, and has to be told its count. This one does both. It is wander's slider with no end
+     (reportbase.github.io/wander/no-end.html), with both sides of home.
+
+     THE READ. One thing is known, a day say, and a time is told by how it stands to it, s = time from now / the known time. The
+     dial has K places, even on the arc, and between them they hold every s there is. K is only how many of a finger's width go
+     round the arc. The dates are what lies on the dial, not the dial: the places never move and the dates go by under them.
+
+     THE NEXT READ. Point at a place and let go, and it is kept. The next read is taken from what is kept, by the handover: the
+     kept place is laid over the whole dial, so every read leaves log2 K bits (wander's R1831, R1836). That is a stretch, and is
+     put in. Which dial is on the screen needs the last place alone, laid out as it is; to say what date it is needs all of the
+     places kept, the row at the foot. What keeps a place here is the hand.
+
+     NO ANGLE IN THE READING. A time is a pair (a, b), s = b/a, b with the side of home for its sign. An edge between two places is
+     the sum of two pairs of one length, and which side of an edge a time lies on, or a finger, is the sign of a product. The
+     angles are the drawing's. K is a power of 2 so that every edge is such a middle.
+
+     Dates are the Gregorian calendar carried both ways, in the local time. Past ten thousand years they are told from now.
+     Keys: left and right point, Enter keeps, Backspace goes one back, [ and ] turn one place earlier or later, h is now.
+     Links: ?at=1066, ?at=2027-01-05T15:00, ?at=4.5 billion years ago, &known=day. -->
+<style>
+  :root{--bg:#0b0d12;--panel:#12151c;--gold:#e8c86a;--teal:#1D9E75;--blue:#6aa8e8;--ink:#c9c7be;--dim:#7f8590;--mono:"SF Mono",Menlo,Consolas,monospace}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;
+            user-select:none;-webkit-user-select:none}
+  body{display:flex;flex-direction:column}
+  #cv{display:block;width:100%;flex:1;min-height:0;cursor:pointer;touch-action:none}
+  #cv:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0;align-items:center}
+  .bar .sp{flex:1}
+  button,input{font:12px/1 var(--mono);color:var(--dim);background:var(--panel);min-height:32px;box-sizing:border-box;
+        border:0.5px solid rgba(232,200,106,.28);border-radius:6px;padding:7px 10px}
+  button{cursor:pointer}
+  button:hover:not(:disabled){color:var(--ink);border-color:var(--gold)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  button[aria-pressed="true"]{color:var(--ink);border-color:rgba(232,200,106,.7)}
+  input{color:var(--ink);width:17em;max-width:100%;font-size:16px;padding:5px 10px}
+  input.no{border-color:#d0604a}
+  #foot{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 14px 14px;text-align:center;font-family:var(--mono)}
+  #what{font-size:20px;line-height:1.3;color:#f1efe6;min-height:1.3em}
+  #far{font-size:13px;line-height:1.4;color:var(--dim);min-height:1.4em}
+  #rec{display:flex;gap:4px;height:40px;max-width:100%;overflow-x:auto;scrollbar-width:none;align-items:center}   /* one line, so the dial never moves for it */
+  #rec::-webkit-scrollbar{display:none} #rec button{flex:none}
+  #rec button{padding:2px 4px;min-height:32px;background:none;border-color:transparent}
+  #rec svg{display:block;width:34px;height:20px}
+  #help{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));
+        max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;padding:16px 18px;background:rgba(18,21,28,.97);
+        border:0.5px solid rgba(232,200,106,.35);border-radius:10px;font:13px/1.55 var(--mono);color:var(--ink);cursor:pointer}
+  #help[hidden]{display:none}
+  #help b{color:var(--gold);font-weight:600} #help p{margin:0 0 8px}
+  @media (pointer: coarse){ button{min-height:40px;font-size:13px} }
+  @media (max-width: 520px){ #what{font-size:16px} #far{font-size:12px} input{flex:1 1 100%;width:auto} .bar .sp{display:none} }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="The dial's controls">
+  <span id="known" role="group" aria-label="The known time" style="display:contents"></span>
+  <span class="sp"></span>
+  <input id="go" type="text" autocomplete="off" spellcheck="false" placeholder="a date, a year, …" aria-label="Go to a date, a year, or so many years ago">
+  <button type="button" id="bEarlier" title="one place earlier ([)">◀ earlier</button>
+  <button type="button" id="bLater" title="one place later (])">later ▶</button>
+  <button type="button" id="bBack" title="one read back (Backspace)">one back</button>
+  <button type="button" id="bNow" title="begin again, from now (h)">now</button>
+  <button type="button" id="bHelp" aria-label="help" title="how it works (?)">?</button>
+</div>
+<canvas id="cv" tabindex="0" role="application" aria-label="A dial of all of time, now at the top, the past to the left and the future to the right. Left and right arrows point at a place, Enter keeps it" aria-describedby="what"></canvas>
+<div id="foot"><div id="what" aria-live="polite"></div><div id="far"></div><div id="rec" role="group" aria-label="The places kept so far"></div></div>
+<div id="help" hidden role="dialog" aria-label="How the calendar works">
+  <p><b>All of time is on the first dial.</b> Now is at the top, the past to the left and the future to the right. There is no first year and no last.</p>
+  <p><b>Point and let go.</b> The place under your finger is kept and laid over the whole dial, and you go on from there. Each time you are closer.</p>
+  <p><b>The row at the foot</b> is what has been kept, a small dial for each read. Tap one to go back to it. "Earlier" and "later" turn one place on.</p>
+  <p><b>The known time</b> is what everything is told against. Take a year if you are going far.</p>
+  <p><b>Or type it:</b> 1066 · 5 Jan 2027 15:00 · 44 BC · 4.5 billion years ago · 20 million years from now.</p>
+  <p>Dates are the Gregorian calendar carried both ways, in your local time. Tap to close.</p>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), PI = Math.PI;
+const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR, YEAR = 365.2425 * DAY;
+const KNOWN = { hour: HOUR, day: DAY, year: YEAR, 'thousand years': 1000 * YEAR };
+const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEEP = 980;                                                // bits a record may hold before the numbers here run out
+const NAMED = 1e4;                                               // years either way that are told by the calendar's own names
+let T0 = Date.now(), known = 'day', K = 64, places = [];         // places: the place kept at each read, 0 … K − 1
+let point = -1, W = 0, H = 0, cx = 0, cy = 0, R = 1, anim = null, timer = 0;
+
+// ── THE READ ────────────────────────────────────────────────────────────────────────────────────
+// A time as a pair (a, b), b/a its distance from now over the known time. The two ends are (0, −1) and (0, 1), the past and the
+// future without end; they lie across from each other, so their middle is not a sum, and is home, now, (1, 0).
+const PAST = [0, -1], NOW = [1, 0], TOCOME = [0, 1];
+function mid(p, q){ if (!p[0] && !q[0]) return NOW; const a = p[0] + q[0], b = p[1] + q[1], n = Math.hypot(a, b); return [a / n, b / n]; }
+const bits = () => Math.round(Math.log2(K));
+function placeIn(lo, hi, j){ for (let i = bits() - 1; i >= 0; i--) { const m = mid(lo, hi); if (j >> i & 1) lo = m; else hi = m; } return [lo, hi]; }
+function spanOf(list){ let s = [PAST, TOCOME]; for (const j of list) s = placeIn(s[0], s[1], j); return s; }
+const when = p => p[0] ? T0 + p[1] / p[0] * KNOWN[known] : p[1] * Infinity;   // a pair as a time in ms
+const width = s => when(s[1]) - when(s[0]);
+// a finer read of this span would tell nothing: it is a second wide, or a few years where years are only counted, or as fine as
+// the numbers here go
+function done(s){ const m = when(mid(s[0], s[1])), lo = when(s[0]), hi = when(s[1]); return !(hi - lo > SEC && m > lo && m < hi) || (hi - lo < 10 * YEAR && !isNamed(lo) && !isNamed(hi)) || (hi - lo) / K < Math.abs(lo) * 4e-16; }
+
+// ── WHERE A TIME LIES ON THE DIAL (the drawing's: 0 the left foot, 1 the right) ─────────────────
+// the angle from the span's low end over the span's own, from the pairs' products; far out the difference of two times is taken
+// before anything is divided, so it does not wash out
+function lie(t, s, turns){ const x = (t - T0) / KNOWN[known], n = Math.hypot(1, x), a = 1 / n, b = x / n, lo = s[0];
+  const cross = lo[0] ? lo[0] * a * (x - lo[1] / lo[0]) : a, dot = lo[0] ? lo[0] * a + lo[1] * b : -b;
+  return Math.atan2(cross, dot) / PI * turns; }
+
+// ── THE DATES ───────────────────────────────────────────────────────────────────────────────────
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const two = n => String(n).padStart(2, '0');
+function date(y, m = 0, d = 1, h = 0, mi = 0, s = 0){ const t = new Date(2000, 0, 1, 0, 0, 0); t.setFullYear(y, m, d); t.setHours(h, mi, s, 0); return t.getTime(); }
+const yearName = y => y > 0 ? String(y) : (1 - y) + ' BC';
+const isNamed = t => Math.abs(t - T0) < NAMED * YEAR;
+function amount(n, step){                                        // a number of years as words, as fine as step asks
+  const big = [[1e12, ' trillion'], [1e9, ' billion'], [1e6, ' million'], [1, '']];
+  if (n >= 1e15) { const p = Math.max(0, Math.min(12, Math.floor(Math.log10(n)) - Math.floor(Math.log10(step || n)))); const [m, e] = n.toExponential(p).split('e+'); return m + ' × 10^' + e; }
+  const [u, w] = big.find(([u]) => n >= u) || big[3], p = Math.max(0, Math.min(9, -Math.floor(Math.log10((step || u) / u) + 1e-9)));
+  return Number((n / u).toFixed(u === 1 ? 0 : p)).toLocaleString('en', { maximumFractionDigits: 9 }) + w; }
+function yearsFrom(t, step){ const n = Math.abs(t - T0) / YEAR; return amount(n, step) + ' years ' + (t < T0 ? 'ago' : 'from now'); }
+// a time by name, as fine as the width w of what is left
+function name(t, w){ if (!isNamed(t)) return yearsFrom(t, w / YEAR / 10);
+  const d = new Date(t), y = yearName(d.getFullYear());
+  if (w >= YEAR) return y;
+  if (w >= 28 * DAY) return MON[d.getMonth()] + ' ' + y;
+  const day = d.getDate() + ' ' + MON[d.getMonth()] + ' ' + y;
+  if (w >= DAY) return WD[d.getDay()] + ' ' + day;
+  return WD[d.getDay()] + ' ' + day + ', ' + two(d.getHours()) + ':' + two(d.getMinutes()) + (w < MIN ? ':' + two(d.getSeconds()) : ''); }
+// what a span leaves, from one end to the other. A read leaves a place and not a date, so both ends are said
+function said(s){ const lo = when(s[0]), hi = when(s[1]);
+  if (lo === -Infinity && hi === Infinity) return 'all of time';
+  if (lo === -Infinity) return 'before ' + name(hi, Math.abs(hi - T0) / 8); if (hi === Infinity) return 'after ' + name(lo, Math.abs(lo - T0) / 8);
+  const w = hi - lo, a = name(lo, w), b = name(hi, w); if (a === b) return a;
+  if (!isNamed(lo) && !isNamed(hi) && (lo < T0) === (hi < T0)) { const x = a.replace(/ years.*/, ''), u = / (thousand|million|billion|trillion)$/; const y = b.replace(/ years.*/, ''), ux = (x.match(u) || [])[0], uy = (y.match(u) || [])[0];
+    return (ux && ux === uy ? x.replace(u, '') : x) + ' to ' + b; }
+  if (w < DAY) { const [da, ta] = a.split(', '), [db, tb] = b.split(', '); if (ta && da === db) return da + ', ' + ta + ' to ' + tb; }
+  return a + ' to ' + b; }
+function howFar(s){ const lo = when(s[0]) - T0, hi = when(s[1]) - T0; if (lo <= 0 && hi >= 0) return s[0][0] || s[1][0] ? 'now is in it' : 'now at the top';
+  if (!isFinite(lo) || !isFinite(hi)) return 'without end';
+  const m = Math.abs(lo + hi) / 2, side = lo < 0 ? ' ago' : ' from now';
+  for (const [u, n] of [[YEAR, 'year'], [DAY, 'day'], [HOUR, 'hour'], [MIN, 'minute'], [SEC, 'second']]) if (m >= u || u === SEC) {
+    const v = m / u; return 'about ' + (u === YEAR ? amount(v, v / 30) : v.toLocaleString('en', { maximumFractionDigits: v < 10 ? 1 : 0 })) + ' ' + n + (v.toFixed(v < 10 ? 1 : 0) === (v < 10 ? '1.0' : '1') ? '' : 's') + side; } }
+
+// THE MARKS: the dates that lie on the dial, coarse ones first, each kind only where its own marks stand far enough apart. They
+// are listed outward from now as far as they stand apart, so a dial that holds all of time asks for no more than another.
+function marks(s, turns){ const out = [], lo = when(s[0]), hi = when(s[1]), kn = KNOWN[known], gap = 21 / (PI * R);
+  // how far from now, in ms, marks of one kind u apart still stand a gap apart on the arc
+  const reach = u => { const q = u * turns / (kn * PI * gap); return q > 1 ? Math.sqrt(q - 1) * kn : 0; };
+  const add = (t, txt, big) => { if (!(t > lo && t < hi)) return; const f = lie(t, s, turns); if (f < gap * 0.6 || f > 1 - gap * 0.6) return; for (const m of out) if (Math.abs(m.f - f) < gap) return; out.push({ f, t, txt, big }); };
+  const run = (u, first, next, text, big, named = true) => { const far = reach(u); if (!far) return; const a = Math.max(lo, T0 - far, named ? T0 - NAMED * YEAR : -Infinity), b = Math.min(hi, T0 + far, named ? T0 + NAMED * YEAR : Infinity); if (!(b > a)) return;
+    let t = first(a), i = 0; while (t <= b && i++ < 160) { if (t >= a) add(t, text(t), big); const n = next(t); if (!(n > t)) break; t = n; } };
+  if (lo < T0 && hi > T0) out.push({ f: lie(T0, s, turns), t: T0, txt: 'now', now: true });
+  const top = Math.log10(Math.max(1, Math.min(1e300, Math.max(isFinite(lo) ? Math.abs(lo - T0) : 1e300, isFinite(hi) ? Math.abs(hi - T0) : 1e300)) / YEAR));
+  for (let e = Math.min(280, Math.ceil(top)); e >= 0; e--) for (const m of [5, 1]) { const u = m * 10 ** e * YEAR; if (reach(u) < NAMED * YEAR) continue;
+    for (const g of [-1, 1]) { const far = reach(u), a = g > 0 ? Math.max(lo - T0, NAMED * YEAR) : Math.max(T0 - hi, NAMED * YEAR), b = Math.min(far, g > 0 ? hi - T0 : T0 - lo);
+      let k = Math.ceil(a / u - 1e-9), i = 0; for (; k * u <= b && i < 160; k++, i++) add(T0 + g * k * u, amount(k * u / YEAR, u / YEAR) + (k * u >= 1e6 * YEAR ? '' : g < 0 ? ' yrs ago' : ' yrs on'), true); } }
+  for (const n of [1000, 500, 100, 50, 10, 5, 1]) run(n * YEAR, t => date(Math.floor(new Date(t).getFullYear() / n) * n), t => date(new Date(t).getFullYear() + n), t => yearName(new Date(t).getFullYear()), true);
+  for (const n of [3, 1]) run(n * 30.44 * DAY, t => { const d = new Date(t); return date(d.getFullYear(), Math.floor(d.getMonth() / n) * n); }, t => { const d = new Date(t); return date(d.getFullYear(), d.getMonth() + n); }, t => MON[new Date(t).getMonth()] + (turns > 1 ? ' ' + yearName(new Date(t).getFullYear()) : ''), true);
+  run(7 * DAY, t => { const d = new Date(t); return date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }, t => { const d = new Date(t); return date(d.getFullYear(), d.getMonth(), d.getDate() + 7); }, t => { const d = new Date(t); return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }, true);
+  run(DAY, t => { const d = new Date(t); return date(d.getFullYear(), d.getMonth(), d.getDate()); }, t => { const d = new Date(t); return date(d.getFullYear(), d.getMonth(), d.getDate() + 1); }, t => { const d = new Date(t); return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }, true);
+  const clock = (u, sec) => run(u, t => { const d = new Date(t), z = date(d.getFullYear(), d.getMonth(), d.getDate()); return z + Math.floor((t - z) / u) * u; }, t => t + u, t => { const d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + (sec ? ':' + two(d.getSeconds()) : ''); }, false);
+  for (const h of [12, 6, 3, 1]) clock(h * HOUR); for (const m of [30, 10, 5, 1]) clock(m * MIN); for (const x of [30, 10, 5, 1]) clock(x * SEC, true);
+  return out; }
+
+// ── GOING THERE ─────────────────────────────────────────────────────────────────────────────────
+function seek(t, w){ const s = (t - T0) / KNOWN[known], out = []; let lo = PAST, hi = TOCOME;   // the places a time falls in, until what is left is w wide or less
+  while (out.length * bits() < DEEP && !(when(hi) - when(lo) <= w) && !done([lo, hi])) { let j = 0; for (let i = bits(); i > 0; i--) { const m = mid(lo, hi), up = m[0] * s - m[1] >= 0; j = 2 * j + (up ? 1 : 0); if (up) lo = m; else hi = m; } out.push(j); }
+  return out; }
+// the same span read again, when the places have changed: its middle, to about its width; one with no far end, to its near end's
+function again(s, m = when(mid(s[0], s[1])), w = width(s)){ return places.length ? seek(m, isFinite(w) ? w * 1.5 : 4 * Math.abs(m - T0)) : []; }
+// words to a time and how fine it was said
+function understood(text){ const q = text.trim().replace(/,/g, '').replace(/\s+/g, ' '); let m;
+  if (/^now$/i.test(q)) return { t: Date.now(), w: MIN };
+  if ((m = q.match(/^(\d+(?:\.(\d+))?(?:e\+?(\d+))?) ?(thousand|million|billion|trillion)? ?(?:years?|yrs?) (ago|on|from now|ahead)$/i))) { const u = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 }[(m[4] || '').toLowerCase()] || 1, n = +m[1] * u;
+    let w = u * 10 ** -(m[2] || '').length * 10 ** (+m[3] || 0); if (!m[2] && !m[3]) { const z = m[1].match(/0*$/)[0].length; w *= 10 ** Math.min(z, m[1].length - 1); } return n > 0 && isFinite(n) ? { t: T0 + (/ago/i.test(m[5]) ? -n : n) * YEAR, w: w / 4 * YEAR } : null; }
+  if ((m = q.match(/^(\d{1,6}) ?(BCE?|ADE?|CE)?$/i)) || (m = q.match(/^AD (\d{1,6})$/i))) { const bc = /^BC/i.test(m[2] || ''), y = bc ? 1 - m[1] : +m[1]; if (bc && +m[1] === 0) return null; return Math.abs(y) > 2e5 ? { t: T0 + (y - new Date().getFullYear()) * YEAR, w: YEAR } : { t: date(y, 6, 2), w: YEAR }; }
+  if ((m = q.match(/^(\d{1,4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?$/))) return { t: date(+m[1], m[2] - 1, +m[3], m[4] ? +m[4] : 12, m[5] ? +m[5] : 0), w: m[4] ? 10 * MIN : DAY };
+  if ((m = q.match(/^(?:(\d{1,2}) )?([a-z]{3,9})\.? (?:(\d{1,2}) )?(\d{1,6})( BCE?)?(?: (\d{1,2}):(\d{2}))?$/i))) { const mo = MON.findIndex(x => x.toLowerCase() === m[2].slice(0, 3).toLowerCase()), d = m[1] || m[3]; if (mo < 0) return null; const y = m[5] ? 1 - m[4] : +m[4];
+    return { t: date(y, mo, d ? +d : 15, m[6] ? +m[6] : 12, m[7] ? +m[7] : 0), w: m[6] ? 10 * MIN : d ? DAY : 28 * DAY }; }
+  return null; }
+function goTo(t, w, quick){ stop(); const list = seek(t, w); if (quick || calm) { places = list; show(); return; }
+  let same = 0; while (same < places.length && same < list.length && places[same] === list[same]) same++;
+  places = places.slice(0, same); show(); (function next(){ if (places.length < list.length) { keep(list[places.length]); timer = setTimeout(next, 560); } })(); }
+
+// ── KEEPING A PLACE ─────────────────────────────────────────────────────────────────────────────
+function keep(j){ const s = spanOf(places); if (j < 0 || done(s) || places.length * bits() >= DEEP) return false; places = places.concat(j); point = -1;
+  if (calm) { show(); return true; }
+  anim = { t0: performance.now(), j }; show(); return true; }
+function stop(){ clearTimeout(timer); anim = null; point = -1; }
+function turn(by){ stop(); const p = places.slice(); let i = p.length - 1; while (i >= 0) { p[i] += by; if (p[i] >= 0 && p[i] < K) break; p[i] = by > 0 ? 0 : K - 1; i--; } if (i >= 0) places = p; show(); }
+
+// ── THE DRAWING ─────────────────────────────────────────────────────────────────────────────────
+const cv = $('cv'), ctx = cv.getContext('2d');
+const at = (f, r) => { const a = PI * (1 - f); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+function cell(f, g, r0, r1, col){ f = Math.max(0, f); g = Math.min(1, g); if (g <= f) return; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r1, -PI * (1 - f), -PI * (1 - g)); ctx.arc(cx, cy, r0, -PI * (1 - g), -PI * (1 - f), true); ctx.closePath(); ctx.fill(); }
+function line(f, r0, r1, col, w){ const [x, y] = at(f, r0), [X, Y] = at(f, r1); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X, Y); ctx.stroke(); }
+function layout(){ const r = cv.getBoundingClientRect(), D = Math.min(3, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * D); cv.height = Math.round(H * D); ctx.setTransform(D, 0, 0, D, 0, 0);
+  R = Math.max(60, Math.min(W / 2 - 16, H - 46)); cx = W / 2; cy = Math.min(H - 26, R + (H - R) * 0.8);          // low, by its words and in a thumb's way on a tall screen
+  const k = [128, 64, 32, 16].find(k => PI * R / k >= 17) || 8;    // a place about a finger wide
+  if (k !== K) { const s = spanOf(places); K = k; stop(); places = again(s); } }
+function draw(now){ ctx.clearRect(0, 0, W, H); const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono');
+  let e = 1, w0 = 0, w1 = 1; if (anim) { const t = Math.min(1, (now - anim.t0) / 420); e = t * t * (3 - 2 * t); w0 = anim.j / K * (1 - e); w1 = (anim.j + 1) / K + (1 - (anim.j + 1) / K) * e; if (t >= 1) { anim = null; w0 = 0; w1 = 1; } }
+  const s = spanOf(places), turns = K ** places.length, r0 = R * 0.9, r1 = R, end = done(s);
+  // the K places, even, two shades in turn; while a kept place is being laid over the dial, the ones it came from slide out
+  const f1 = f => (f - w0) / (w1 - w0);
+  if (anim) { const back = f => w0 + (f - anim.j / K) / (1 / K) * (w1 - w0); for (let j = 0; j < K; j++) if (j !== anim.j) cell(back(j / K), back((j + 1) / K), r0, r1, j % 2 ? 'rgba(201,199,190,.10)' : 'rgba(201,199,190,.17)'); cell(w0, w1, r0, r1, 'rgba(106,168,232,' + (0.55 * (1 - e) + 0.12).toFixed(3) + ')'); }
+  else for (let j = 0; j < K; j++) cell(j / K, (j + 1) / K, r0, r1, end ? 'rgba(201,199,190,.05)' : j % 2 ? 'rgba(201,199,190,.10)' : 'rgba(201,199,190,.17)');
+  if (point >= 0) cell(point / K, (point + 1) / K, r0 - 5, r1 + 6, '#6aa8e8');
+  // the dates, inward from the arc, each read outward from the hub's side it stands on
+  const px = W < 520 ? 10.5 : 12; ctx.textBaseline = 'middle'; ctx.lineCap = 'round';
+  for (const m of marks(s, turns)) { const f = w0 + m.f * (w1 - w0), col = m.now ? '#e8c86a' : m.big ? '#c9c7be' : '#7f8590';
+    if (m.now) line(f, 0, r1 + 6, '#e8c86a', 2.5); else line(f, r0 - (m.big ? 9 : 5), r0 - 1, col, 1.2);
+    if (e < 0.5) continue; ctx.globalAlpha = (e - 0.5) * 2; const [x, y] = at(f, r0 - 13), left = f < 0.5, a = PI * (1 - f); ctx.save(); ctx.translate(x, y); ctx.rotate(left ? PI - a : -a); ctx.font = (m.now ? '600 ' : '') + px + 'px ' + mono; ctx.fillStyle = col; ctx.textAlign = left ? 'left' : 'right';
+    if (m.now) { ctx.fillStyle = '#0b0d12'; const tw = ctx.measureText('now').width; ctx.fillRect(left ? -3 : -tw - 3, -px * 0.7, tw + 6, px * 1.4); ctx.fillStyle = col; }
+    ctx.fillText(m.txt, 0, 0); ctx.restore(); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = 'rgba(201,199,190,.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx - R - 6, cy); ctx.lineTo(cx + R + 6, cy); ctx.stroke();
+  if (!(s[0][0] === 1 && s[1][0] === 1)) { ctx.fillStyle = 'rgba(232,200,106,.55)'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 2 * PI); ctx.fill(); }
+  // the two feet: where the dial's own ends stand
+  ctx.font = px + 'px ' + mono; ctx.fillStyle = '#7f8590'; ctx.textBaseline = 'alphabetic'; const lo = when(s[0]), hi = when(s[1]), w = hi - lo;
+  ctx.textAlign = 'left'; ctx.fillText(isFinite(lo) ? name(lo, w) : 'no first year', cx - R, cy + 17); ctx.textAlign = 'right'; ctx.fillText(isFinite(hi) ? name(hi, w) : 'no last year', cx + R, cy + 17); }
+let raf = 0; function show(){ words(); if (!raf) raf = requestAnimationFrame(function f(n){ raf = 0; draw(n); if (anim) raf = requestAnimationFrame(f); }); }
+
+let shown = '';
+function words(){ const s = spanOf(places), p = point >= 0 ? placeIn(s[0], s[1], point) : s, a = said(p); if ($('what').textContent !== a) $('what').textContent = a; $('what').style.color = point >= 0 ? 'var(--blue)' : '';
+  $('far').textContent = howFar(p) + (done(s) ? ' · as fine as this goes' : ''); $('bBack').disabled = $('bNow').disabled = $('bEarlier').disabled = $('bLater').disabled = !places.length;
+  const key = K + ':' + places.join(); if (key === shown) return; shown = key;
+  $('rec').replaceChildren(...places.map((j, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'read ' + (i + 1) + ', ' + said(spanOf(places.slice(0, i + 1)))); b.title = said(spanOf(places.slice(0, i + 1)));
+    const f = g => { const t = PI * (1 - g); return (17 + 15 * Math.cos(t)).toFixed(2) + ' ' + (18 - 15 * Math.sin(t)).toFixed(2); }, c = (j + 0.5) / K, h = Math.max(0.5 / K, 0.02);
+    b.innerHTML = '<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M2 18A15 15 0 0 1 32 18Z" fill="none" stroke="#7f8590" stroke-width="1"/><path d="M17 18L' + f(Math.max(0, c - h)) + 'L' + f(Math.min(1, c + h)) + 'Z" fill="#6aa8e8" stroke="#6aa8e8" stroke-width="1"/></svg>';
+    b.addEventListener('click', () => { stop(); places = places.slice(0, i + 1); show(); }); return b; })); $('rec').scrollLeft = 1e6; }
+
+// ── THE HAND ────────────────────────────────────────────────────────────────────────────────────
+function under(e){ const r = cv.getBoundingClientRect(), x = e.clientX - r.left - cx, y = cy - (e.clientY - r.top); if (y < 0 || Math.hypot(x, y) < R * 0.18 || Math.hypot(x, y) > R + 40) return -1;
+  let lo = [0, -1], hi = [0, 1], j = 0; for (let i = bits(); i > 0; i--) { const m = mid(lo, hi), up = m[0] * x - m[1] * y >= 0; j = 2 * j + (up ? 1 : 0); if (up) lo = m; else hi = m; } return j; }   // up and across, as a pair
+let down = false;
+const aim = e => { const j = anim || done(spanOf(places)) ? -1 : under(e); if (j !== point) { point = j; show(); } };
+cv.addEventListener('pointerdown', e => { if (e.button) return; clearTimeout(timer); if (anim) anim = null; down = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} aim(e); show(); });
+cv.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') aim(e); });
+cv.addEventListener('pointerup', e => { if (!down) return; down = false; const j = done(spanOf(places)) ? -1 : under(e); point = -1; if (!keep(j)) show(); });
+cv.addEventListener('pointercancel', () => { down = false; point = -1; show(); });
+cv.addEventListener('pointerleave', () => { if (!down && point >= 0) { point = -1; show(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
+  if (!$('help').hidden) { $('help').hidden = true; if (k === 'Escape' || k === '?') return; }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { if (done(spanOf(places))) return; clearTimeout(timer); anim = null; const d = k === 'ArrowRight' ? 1 : -1; point = point < 0 ? (d > 0 ? K / 2 : K / 2 - 1) : Math.max(0, Math.min(K - 1, point + d)); show(); }
+  else if (k === 'Enter' && point >= 0 && e.target.tagName !== 'BUTTON') keep(point);
+  else if (k === 'Backspace') back(); else if (k === '[') turn(-1); else if (k === ']') turn(1); else if (k === 'h') now(); else if (k === '?') $('help').hidden = false; else return;
+  e.preventDefault(); });
+function back(){ stop(); places = places.slice(0, -1); show(); }
+function now(){ stop(); T0 = Date.now(); places = []; show(); }
+$('bBack').addEventListener('click', back); $('bNow').addEventListener('click', now); $('bEarlier').addEventListener('click', () => turn(-1)); $('bLater').addEventListener('click', () => turn(1));
+$('bHelp').addEventListener('click', () => { $('help').hidden = !$('help').hidden; }); $('help').addEventListener('click', () => { $('help').hidden = true; });
+// another known time: every time stands to it another way, so the same span is read again against it
+function setKnown(k, quiet){ const s = spanOf(places), m = when(mid(s[0], s[1])), w = width(s); known = k; for (const b of $('known').children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); stop(); places = quiet ? [] : again(s, m, w); show(); }
+for (const k in KNOWN) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = k; b.title = 'told against ' + (k === 'hour' ? 'an ' : 'a ') + k; b.addEventListener('click', () => setKnown(k)); $('known').appendChild(b); }
+function ask(text, quick){ const g = understood(text); $('go').classList.toggle('no', !g); if (g) goTo(g.t, g.w, quick); return g; }
+$('go').addEventListener('input', () => $('go').classList.remove('no'));
+$('go').addEventListener('keydown', e => { if (e.key === 'Enter' && $('go').value.trim() && ask($('go').value)) $('go').blur(); });
+// now moves on while nothing is kept and no one is pointing
+setInterval(() => { if (!places.length && !anim && point < 0 && !document.hidden) { T0 = Date.now(); show(); } }, 15000);
+new ResizeObserver(() => { layout(); show(); }).observe(cv);
+
+const q = new URLSearchParams(location.search); layout(); setKnown(q.get('known') in KNOWN ? q.get('known') : 'day', true); if (q.get('at')) ask(q.get('at'));
+window.__endless = { seek, spanOf, placeIn, when, said, howFar, lie, marks, understood, goTo, ask, turn, keep, setKnown, done, name, date, get K(){ return K; }, get places(){ return places; }, get T0(){ return T0; }, get known(){ return KNOWN[known]; }, set places(p){ stop(); places = p; show(); }, geom: () => ({ cx, cy, R }) };
+</script>
+</body>
+</html>
