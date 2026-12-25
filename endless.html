@@ -26,11 +26,20 @@
      the sum of two pairs of one length, and which side of an edge a time lies on, or a finger, is the sign of a product. The
      angles are the drawing's. K is a power of 2 so that every edge is such a middle.
 
+     NOTES (25 Dec 2026; Tom: "yes, add notes to the calendar"). A read leaves a stretch of time and not a moment, so a note
+     belongs to the stretch on the dial when it was written, ten minutes or a year; one written where a date was typed belongs to
+     that date, as finely as it was said. It is kept by its two times and never by the row of places, since a row says nothing
+     without its key (K, the known time, the moment of now) and now does not hold still. Every note shows on the first dial, since
+     that dial holds all of time. The notes are this browser's, for this site, and go nowhere else. The older calendars' notes
+     (archive/, one to a half hour, `calendar-notes`) are shown too, and changed where they are kept; new ones are in
+     `endless-notes`.
+
      Dates are the Gregorian calendar carried both ways, in the local time. Past ten thousand years they are told from now.
-     Keys: left and right point, Enter keeps, Backspace goes one back, [ and ] turn one place earlier or later, h is now.
+     Keys: left and right point, Enter keeps, Backspace goes one back, [ and ] turn one place earlier or later, h is now, n writes
+     a note.
      Links: ?at=1066, ?at=2027-01-05T15:00, ?at=4.5 billion years ago, &known=day. -->
 <style>
-  :root{--bg:#0b0d12;--panel:#12151c;--gold:#e8c86a;--teal:#1D9E75;--blue:#6aa8e8;--ink:#c9c7be;--dim:#7f8590;--mono:"SF Mono",Menlo,Consolas,monospace}
+  :root{--bg:#0b0d12;--panel:#12151c;--gold:#e8c86a;--teal:#1D9E75;--blue:#6aa8e8;--note:#e0876a;--ink:#c9c7be;--dim:#7f8590;--mono:"SF Mono",Menlo,Consolas,monospace}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;
             user-select:none;-webkit-user-select:none}
   body{display:flex;flex-direction:column}
@@ -54,13 +63,31 @@
   #rec::-webkit-scrollbar{display:none} #rec button{flex:none}
   #rec button{padding:2px 4px;min-height:32px;background:none;border-color:transparent}
   #rec svg{display:block;width:34px;height:20px}
+  #noted{font-size:13px;line-height:1.4;height:1.4em;color:var(--note);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #note{width:min(30em,100%)}
+  #note:disabled{opacity:.45}
+  #dlg{box-sizing:border-box;width:min(620px,calc(100% - 24px));max-height:calc(100% - 48px);padding:0;color:var(--ink);background:#12151c;
+        border:0.5px solid rgba(232,200,106,.35);border-radius:10px;font:13px/1.5 var(--mono);overflow:hidden}
+  #dlg[open]{display:flex;flex-direction:column}
+  #dlg::backdrop{background:rgba(5,6,9,.6)}
+  #dlg header,#dlg footer{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+  #dlg h2{margin:0;font-size:14px;font-weight:600;color:var(--gold);flex:1}
+  #dlg footer span{flex:1 1 100%;color:var(--dim);font-size:12px}
+  #list{overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+  #list .n{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px}
+  #list .n button:first-child{text-align:left;grid-column:1/-1;border:0;background:none;padding:4px 0;min-height:24px;color:var(--note);line-height:1.4}
+  #list .n button:first-child:hover{text-decoration:underline}
+  #list input{width:100%}
+  #list p{margin:0;color:var(--dim)}
   #help{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));
         max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;padding:16px 18px;background:rgba(18,21,28,.97);
         border:0.5px solid rgba(232,200,106,.35);border-radius:10px;font:13px/1.55 var(--mono);color:var(--ink);cursor:pointer}
   #help[hidden]{display:none}
   #help b{color:var(--gold);font-weight:600} #help p{margin:0 0 8px}
   @media (pointer: coarse){ button{min-height:40px;font-size:13px} }
-  @media (max-width: 520px){ #what{font-size:16px} #far{font-size:12px} input{flex:1 1 100%;width:auto} .bar .sp{display:none} }
+  @media (max-width: 520px){ #what{font-size:16px} #far,#noted{font-size:12px} #go{flex:1 1 60%;width:auto;min-width:0} .bar .sp{display:none} }
+  @media (max-height: 480px){ .bar{padding-top:6px} #foot{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 14px;padding-bottom:6px}   /* a phone on its side */
+    #what{font-size:15px} #noted{height:auto} #rec{height:32px} #note{width:18em} }
 </style>
 </head>
 <body>
@@ -68,6 +95,7 @@
   <span id="known" role="group" aria-label="The known time" style="display:contents"></span>
   <span class="sp"></span>
   <input id="go" type="text" autocomplete="off" spellcheck="false" placeholder="a date, a year, …" aria-label="Go to a date, a year, or so many years ago">
+  <button type="button" id="bNotes" title="all the notes">notes</button>
   <button type="button" id="bEarlier" title="one place earlier ([)">◀ earlier</button>
   <button type="button" id="bLater" title="one place later (])">later ▶</button>
   <button type="button" id="bBack" title="one read back (Backspace)">one back</button>
@@ -75,11 +103,16 @@
   <button type="button" id="bHelp" aria-label="help" title="how it works (?)">?</button>
 </div>
 <canvas id="cv" tabindex="0" role="application" aria-label="A dial of all of time, now at the top, the past to the left and the future to the right. Left and right arrows point at a place, Enter keeps it" aria-describedby="what"></canvas>
-<div id="foot"><div id="what" aria-live="polite"></div><div id="far"></div><div id="rec" role="group" aria-label="The places kept so far"></div></div>
+<div id="foot"><div id="what" aria-live="polite"></div><div id="far"></div><div id="rec" role="group" aria-label="The places kept so far"></div>
+  <div id="noted"></div><input id="note" type="text" autocomplete="off" maxlength="2000" aria-label="Write a note here, Enter keeps it"></div>
+<dialog id="dlg" aria-labelledby="dlgT"><header><h2 id="dlgT">Notes</h2><button type="button" id="bShut">close</button></header><div id="list"></div>
+  <footer><button type="button" id="bOut">save to a file</button><button type="button" id="bIn">open a file</button><span id="told">Notes are kept in this browser and nowhere else.</span></footer>
+  <input id="file" type="file" accept=".json,application/json" hidden></dialog>
 <div id="help" hidden role="dialog" aria-label="How the calendar works">
   <p><b>All of time is on the first dial.</b> Now is at the top, the past to the left and the future to the right. There is no first year and no last.</p>
   <p><b>Point and let go.</b> The place under your finger is kept and laid over the whole dial, and you go on from there. Each time you are closer.</p>
   <p><b>The row at the foot</b> is what has been kept, a small dial for each read. Tap one to go back to it. "Earlier" and "later" turn one place on.</p>
+  <p><b>Notes.</b> Write in the box at the foot and press Enter. The note belongs to the stretch of time on the dial, or to the date you typed; on the first dial, to now. It shows in orange on every dial that holds it, and "notes" lists them all. They are kept in this browser only.</p>
   <p><b>The known time</b> is what everything is told against. Take a year if you are going far.</p>
   <p><b>Or type it:</b> 1066 · 5 Jan 2027 15:00 · 44 BC · 4.5 billion years ago · 20 million years from now.</p>
   <p>Dates are the Gregorian calendar carried both ways, in your local time. Tap to close.</p>
@@ -137,7 +170,8 @@ function name(t, w){ if (!isNamed(t)) return yearsFrom(t, w / YEAR / 10);
   if (w >= DAY) return WD[d.getDay()] + ' ' + day;
   return WD[d.getDay()] + ' ' + day + ', ' + two(d.getHours()) + ':' + two(d.getMinutes()) + (w < MIN ? ':' + two(d.getSeconds()) : ''); }
 // what a span leaves, from one end to the other. A read leaves a place and not a date, so both ends are said
-function said(s){ const lo = when(s[0]), hi = when(s[1]);
+const said = s => saidOf(when(s[0]), when(s[1]));
+function saidOf(lo, hi){
   if (lo === -Infinity && hi === Infinity) return 'all of time';
   if (lo === -Infinity) return 'before ' + name(hi, Math.abs(hi - T0) / 8); if (hi === Infinity) return 'after ' + name(lo, Math.abs(lo - T0) / 8);
   const w = hi - lo, a = name(lo, w), b = name(hi, w); if (a === b) return a;
@@ -160,6 +194,8 @@ function marks(s, turns){ const out = [], lo = when(s[0]), hi = when(s[1]), kn =
   const run = (u, first, next, text, big, named = true) => { const far = reach(u); if (!far) return; const a = Math.max(lo, T0 - far, named ? T0 - NAMED * YEAR : -Infinity), b = Math.min(hi, T0 + far, named ? T0 + NAMED * YEAR : Infinity); if (!(b > a)) return;
     let t = first(a), i = 0; while (t <= b && i++ < 160) { if (t >= a) add(t, text(t), big); const n = next(t); if (!(n > t)) break; t = n; } };
   if (lo < T0 && hi > T0) out.push({ f: lie(T0, s, turns), t: T0, txt: 'now', now: true });
+  const lump = []; for (const n of notes) { const t = midOf(n); if (!(t > lo && t < hi)) continue; const f = lie(t, s, turns), l = lump[lump.length - 1]; if (l && f - l.f < gap) l.n++; else lump.push({ f, n: 1, text: n.text }); }
+  for (const l of lump) if (l.f > gap * 0.6 && l.f < 1 - gap * 0.6 && !out.some(m => Math.abs(m.f - l.f) < gap)) out.push({ f: l.f, note: true, txt: (l.text.length > 20 ? l.text.slice(0, 19).trimEnd() + '…' : l.text) + (l.n > 1 ? ' +' + (l.n - 1) : '') });
   const top = Math.log10(Math.max(1, Math.min(1e300, Math.max(isFinite(lo) ? Math.abs(lo - T0) : 1e300, isFinite(hi) ? Math.abs(hi - T0) : 1e300)) / YEAR));
   for (let e = Math.min(280, Math.ceil(top)); e >= 0; e--) for (const m of [5, 1]) { const u = m * 10 ** e * YEAR; if (reach(u) < NAMED * YEAR) continue;
     for (const g of [-1, 1]) { const far = reach(u), a = g > 0 ? Math.max(lo - T0, NAMED * YEAR) : Math.max(T0 - hi, NAMED * YEAR), b = Math.min(far, g > 0 ? hi - T0 : T0 - lo);
@@ -188,15 +224,53 @@ function understood(text){ const q = text.trim().replace(/,/g, '').replace(/\s+/
   if ((m = q.match(/^(?:(\d{1,2}) )?([a-z]{3,9})\.? (?:(\d{1,2}) )?(\d{1,6})( BCE?)?(?: (\d{1,2}):(\d{2}))?$/i))) { const mo = MON.findIndex(x => x.toLowerCase() === m[2].slice(0, 3).toLowerCase()), d = m[1] || m[3]; if (mo < 0) return null; const y = m[5] ? 1 - m[4] : +m[4];
     return { t: date(y, mo, d ? +d : 15, m[6] ? +m[6] : 12, m[7] ? +m[7] : 0), w: m[6] ? 10 * MIN : d ? DAY : 28 * DAY }; }
   return null; }
-function goTo(t, w, quick){ stop(); const list = seek(t, w); if (quick || calm) { places = list; show(); return; }
+// Where the dial was sent, held while it is on its way and while it stands there: a note written on the way is for the end of it,
+// and a screen that changes size on the way (a phone's keyboard closing) does not cut it short. `by` says a date was named.
+let sent = null, going = false;
+const sentTo = () => sent && (going || sent.list.join() === places.join()) ? sent : null;
+const resend = g => g.list = seek(g.t, g.w);
+function halt(){ clearTimeout(timer); going = false; }
+function goTo(t, w, quick, by){ stop(); const list = seek(t, w); sent = { t, w, by, list }; if (quick || calm) { places = list; show(); return; }
   let same = 0; while (same < places.length && same < list.length && places[same] === list[same]) same++;
-  places = places.slice(0, same); show(); (function next(){ if (places.length < list.length) { keep(list[places.length]); timer = setTimeout(next, 560); } })(); }
+  places = places.slice(0, same); going = true; show(); (function next(){ if (places.length < list.length) { keep(list[places.length]); timer = setTimeout(next, 560); } else { going = false; show(); } })(); }
+
+// ── NOTES ───────────────────────────────────────────────────────────────────────────────────────
+// { id, lo, hi, text } in ms, with w where a date was typed: how finely it was said. An older calendar's note has its half hour's
+// key as `old`. Each change is made to what the browser holds at that moment, so two windows do not undo each other.
+const OURS = 'endless-notes', OLD = 'calendar-notes';
+let notes = [], kept = true;
+const good = n => n && typeof n.text === 'string' && n.text.trim() && Number.isFinite(n.lo) && Number.isFinite(n.hi) && n.lo <= n.hi && (n.w === undefined || n.w > 0);
+const clean = n => { const o = { id: String(n.id || newId()), lo: n.lo, hi: n.hi, text: n.text.slice(0, 2000) }; if (n.w) o.w = n.w; return o; };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function held(k, none){ try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' && Array.isArray(v) === Array.isArray(none) ? v : none; } catch (_) { return none; } }
+function hold(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); kept = true; } catch (_) { kept = false; } }
+function halfHour(k, text){ const m = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})?$/.exec(k); if (!m || typeof text !== 'string') return null; const t = date(+m[1], m[2] - 1, +m[3], +m[4], +(m[5] || 0)); return { id: 'old ' + k, old: k, lo: t, hi: t + 30 * MIN, w: 30 * MIN, text }; }
+function readNotes(){ const o = held(OLD, {}); notes = held(OURS, []).filter(good).map(clean).concat(Object.keys(o).map(k => halfHour(k, o[k])).filter(good)).sort((a, b) => a.lo + a.hi - b.lo - b.hi); }
+function setNote(n, text){ text = text.trim(); if (n.old) { const o = held(OLD, {}); if (text) o[n.old] = text; else delete o[n.old]; hold(OLD, o); }
+  else { const a = held(OURS, []).filter(x => x && x.id !== n.id); if (text) a.push(clean({ ...n, text })); hold(OURS, a); }
+  readNotes(); show(); }
+const midOf = n => n.old ? n.lo : (n.lo + n.hi) / 2;
+const saidNote = n => n.w ? name(midOf(n), n.w === 30 * MIN ? 10 * MIN : n.w) : saidOf(n.lo, n.hi);
+const inSpan = s => { const lo = when(s[0]), hi = when(s[1]); return notes.filter(n => midOf(n) >= lo && midOf(n) < hi); };
+// where a note written now would go: the typed date, the stretch on the dial, or now itself on the first dial
+function here(){ const g = sentTo(); if (g && g.by) return { lo: g.t - g.w / 2, hi: g.t + g.w / 2, w: g.w }; if (!g && !places.length) return { lo: Date.now() - MIN / 2, hi: Date.now() + MIN / 2, w: MIN };
+  const s = spanOf(g ? g.list : places), lo = when(s[0]), hi = when(s[1]); return Number.isFinite(lo) && Number.isFinite(hi) ? { lo, hi } : null; }
+function list(){ $('list').replaceChildren(...(notes.length ? notes.map(n => { const d = document.createElement('div'), go = document.createElement('button'), i = document.createElement('input'), x = document.createElement('button'); d.className = 'n';
+    go.type = x.type = 'button'; go.textContent = saidNote(n); go.title = 'go there'; go.addEventListener('click', () => { $('dlg').close(); goTo(midOf(n), n.w || Math.max(n.hi - n.lo, SEC), false, !!n.w); });
+    i.type = 'text'; i.value = n.text; i.maxLength = 2000; i.setAttribute('aria-label', 'the note for ' + saidNote(n)); i.addEventListener('change', () => { if (i.value.trim()) setNote(n, i.value); else i.value = n.text; });
+    x.textContent = 'delete'; x.setAttribute('aria-label', 'delete the note for ' + saidNote(n)); x.addEventListener('click', () => { if (x.dataset.sure) { setNote(n, ''); list(); } else { x.dataset.sure = 1; x.textContent = 'sure?'; setTimeout(() => { delete x.dataset.sure; x.textContent = 'delete'; }, 3000); } });
+    d.append(go, i, x); return d; }) : [Object.assign(document.createElement('p'), { textContent: 'No notes yet. Write one in the box at the foot of the calendar.' })])); }
+function takeIn(text){ let got; try { got = JSON.parse(text); } catch (_) { return -1; } let n = 0; const add = Array.isArray(got) ? got : got && Array.isArray(got.notes) ? got.notes : [];
+  const mine = held(OURS, []).filter(good).map(clean), old = held(OLD, {}), by = new Map(mine.map(x => [x.id, x]));
+  for (const x of add) if (good(x)) { if (typeof x.old === 'string' && halfHour(x.old, x.text)) old[x.old] = x.text; else { const c = clean(x); by.set(c.id, c); } n++; }
+  if (got && !Array.isArray(got)) for (const k of Object.keys(got)) if (good(halfHour(k, got[k]))) { old[k] = got[k]; n++; }   // a file from the older calendars
+  if (n) { hold(OURS, [...by.values()]); hold(OLD, old); readNotes(); show(); } return n; }
 
 // ── KEEPING A PLACE ─────────────────────────────────────────────────────────────────────────────
 function keep(j){ const s = spanOf(places); if (j < 0 || done(s) || places.length * bits() >= DEEP) return false; places = places.concat(j); point = -1;
   if (calm) { show(); return true; }
   anim = { t0: performance.now(), j }; show(); return true; }
-function stop(){ clearTimeout(timer); anim = null; point = -1; }
+function stop(){ halt(); anim = null; point = -1; }
 function turn(by){ stop(); const p = places.slice(); let i = p.length - 1; while (i >= 0) { p[i] += by; if (p[i] >= 0 && p[i] < K) break; p[i] = by > 0 ? 0 : K - 1; i--; } if (i >= 0) places = p; show(); }
 
 // ── THE DRAWING ─────────────────────────────────────────────────────────────────────────────────
@@ -207,7 +281,7 @@ function line(f, r0, r1, col, w){ const [x, y] = at(f, r0), [X, Y] = at(f, r1); 
 function layout(){ const r = cv.getBoundingClientRect(), D = Math.min(3, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * D); cv.height = Math.round(H * D); ctx.setTransform(D, 0, 0, D, 0, 0);
   R = Math.max(60, Math.min(W / 2 - 16, H - 46)); cx = W / 2; cy = Math.min(H - 26, R + (H - R) * 0.8);          // low, by its words and in a thumb's way on a tall screen
   const k = [128, 64, 32, 16].find(k => PI * R / k >= 17) || 8;    // a place about a finger wide
-  if (k !== K) { const s = spanOf(places); K = k; stop(); places = again(s); } }
+  if (k !== K && document.activeElement !== $('note')) { const s = spanOf(places), g = sentTo(); K = k; stop(); places = g ? resend(g) : again(s); } }
 function draw(now){ ctx.clearRect(0, 0, W, H); const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono');
   let e = 1, w0 = 0, w1 = 1; if (anim) { const t = Math.min(1, (now - anim.t0) / 420); e = t * t * (3 - 2 * t); w0 = anim.j / K * (1 - e); w1 = (anim.j + 1) / K + (1 - (anim.j + 1) / K) * e; if (t >= 1) { anim = null; w0 = 0; w1 = 1; } }
   const s = spanOf(places), turns = K ** places.length, r0 = R * 0.9, r1 = R, end = done(s);
@@ -216,10 +290,15 @@ function draw(now){ ctx.clearRect(0, 0, W, H); const mono = getComputedStyle(doc
   if (anim) { const back = f => w0 + (f - anim.j / K) / (1 / K) * (w1 - w0); for (let j = 0; j < K; j++) if (j !== anim.j) cell(back(j / K), back((j + 1) / K), r0, r1, j % 2 ? 'rgba(201,199,190,.10)' : 'rgba(201,199,190,.17)'); cell(w0, w1, r0, r1, 'rgba(106,168,232,' + (0.55 * (1 - e) + 0.12).toFixed(3) + ')'); }
   else for (let j = 0; j < K; j++) cell(j / K, (j + 1) / K, r0, r1, end ? 'rgba(201,199,190,.05)' : j % 2 ? 'rgba(201,199,190,.10)' : 'rgba(201,199,190,.17)');
   if (point >= 0) cell(point / K, (point + 1) / K, r0 - 5, r1 + 6, '#6aa8e8');
+  // the notes, outside the arc: a dot, or where the stretch a note belongs to is wider than a place, a line along it
+  const sLo = when(s[0]), sHi = when(s[1]); ctx.lineCap = 'round';
+  for (const n of notes) { if (n.hi <= sLo || n.lo >= sHi) continue; const f = n.lo <= sLo ? 0 : lie(n.lo, s, turns), g = n.hi >= sHi ? 1 : lie(n.hi, s, turns), F = w0 + f * (w1 - w0), G = w0 + g * (w1 - w0);
+    if (g - f > 1 / K) { ctx.strokeStyle = 'rgba(224,135,106,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, r1 + 9, -PI * (1 - F), -PI * (1 - G)); ctx.stroke(); }
+    else { const [x, y] = at((F + G) / 2, r1 + 9); ctx.fillStyle = '#e0876a'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 2 * PI); ctx.fill(); } }
   // the dates, inward from the arc, each read outward from the hub's side it stands on
   const px = W < 520 ? 10.5 : 12; ctx.textBaseline = 'middle'; ctx.lineCap = 'round';
-  for (const m of marks(s, turns)) { const f = w0 + m.f * (w1 - w0), col = m.now ? '#e8c86a' : m.big ? '#c9c7be' : '#7f8590';
-    if (m.now) line(f, 0, r1 + 6, '#e8c86a', 2.5); else line(f, r0 - (m.big ? 9 : 5), r0 - 1, col, 1.2);
+  for (const m of marks(s, turns)) { const f = w0 + m.f * (w1 - w0), col = m.now ? '#e8c86a' : m.note ? '#e0876a' : m.big ? '#c9c7be' : '#7f8590';
+    if (m.now) line(f, 0, r1 + 6, '#e8c86a', 2.5); else line(f, r0 - (m.big || m.note ? 9 : 5), r0 - 1, col, 1.2);
     if (e < 0.5) continue; ctx.globalAlpha = (e - 0.5) * 2; const [x, y] = at(f, r0 - 13), left = f < 0.5, a = PI * (1 - f); ctx.save(); ctx.translate(x, y); ctx.rotate(left ? PI - a : -a); ctx.font = (m.now ? '600 ' : '') + px + 'px ' + mono; ctx.fillStyle = col; ctx.textAlign = left ? 'left' : 'right';
     if (m.now) { ctx.fillStyle = '#0b0d12'; const tw = ctx.measureText('now').width; ctx.fillRect(left ? -3 : -tw - 3, -px * 0.7, tw + 6, px * 1.4); ctx.fillStyle = col; }
     ctx.fillText(m.txt, 0, 0); ctx.restore(); ctx.globalAlpha = 1; }
@@ -233,6 +312,9 @@ let raf = 0; function show(){ words(); if (!raf) raf = requestAnimationFrame(fun
 let shown = '';
 function words(){ const s = spanOf(places), p = point >= 0 ? placeIn(s[0], s[1], point) : s, a = said(p); if ($('what').textContent !== a) $('what').textContent = a; $('what').style.color = point >= 0 ? 'var(--blue)' : '';
   $('far').textContent = howFar(p) + (done(s) ? ' · as fine as this goes' : ''); $('bBack').disabled = $('bNow').disabled = $('bEarlier').disabled = $('bLater').disabled = !places.length;
+  const nn = notes.length ? inSpan(p) : []; $('noted').textContent = !kept ? 'this browser would not keep the note' : nn.length > 2 ? nn.length + ' notes' : nn.map(n => n.text).join(' · ');
+  $('bNotes').textContent = notes.length ? 'notes ' + notes.length : 'notes';
+  if (document.activeElement !== $('note')) { const h = here(); $('note').disabled = !h; $('note').placeholder = !h ? 'come closer to write a note' : !places.length ? 'a note for now' : 'a note for ' + (h.w ? name((h.lo + h.hi) / 2, h.w) : saidOf(h.lo, h.hi)); }
   const key = K + ':' + places.join(); if (key === shown) return; shown = key;
   $('rec').replaceChildren(...places.map((j, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'read ' + (i + 1) + ', ' + said(spanOf(places.slice(0, i + 1)))); b.title = said(spanOf(places.slice(0, i + 1)));
     const f = g => { const t = PI * (1 - g); return (17 + 15 * Math.cos(t)).toFixed(2) + ' ' + (18 - 15 * Math.sin(t)).toFixed(2); }, c = (j + 0.5) / K, h = Math.max(0.5 / K, 0.02);
@@ -244,33 +326,42 @@ function under(e){ const r = cv.getBoundingClientRect(), x = e.clientX - r.left 
   let lo = [0, -1], hi = [0, 1], j = 0; for (let i = bits(); i > 0; i--) { const m = mid(lo, hi), up = m[0] * x - m[1] * y >= 0; j = 2 * j + (up ? 1 : 0); if (up) lo = m; else hi = m; } return j; }   // up and across, as a pair
 let down = false;
 const aim = e => { const j = anim || done(spanOf(places)) ? -1 : under(e); if (j !== point) { point = j; show(); } };
-cv.addEventListener('pointerdown', e => { if (e.button) return; clearTimeout(timer); if (anim) anim = null; down = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} aim(e); show(); });
+cv.addEventListener('pointerdown', e => { if (e.button) return; halt(); if (anim) anim = null; down = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} aim(e); show(); });
 cv.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') aim(e); });
 cv.addEventListener('pointerup', e => { if (!down) return; down = false; const j = done(spanOf(places)) ? -1 : under(e); point = -1; if (!keep(j)) show(); });
 cv.addEventListener('pointercancel', () => { down = false; point = -1; show(); });
 cv.addEventListener('pointerleave', () => { if (!down && point >= 0) { point = -1; show(); } });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || $('dlg').open || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (!$('help').hidden) { $('help').hidden = true; if (k === 'Escape' || k === '?') return; }
-  if (k === 'ArrowLeft' || k === 'ArrowRight') { if (done(spanOf(places))) return; clearTimeout(timer); anim = null; const d = k === 'ArrowRight' ? 1 : -1; point = point < 0 ? (d > 0 ? K / 2 : K / 2 - 1) : Math.max(0, Math.min(K - 1, point + d)); show(); }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { if (done(spanOf(places))) return; halt(); anim = null; const d = k === 'ArrowRight' ? 1 : -1; point = point < 0 ? (d > 0 ? K / 2 : K / 2 - 1) : Math.max(0, Math.min(K - 1, point + d)); show(); }
   else if (k === 'Enter' && point >= 0 && e.target.tagName !== 'BUTTON') keep(point);
-  else if (k === 'Backspace') back(); else if (k === '[') turn(-1); else if (k === ']') turn(1); else if (k === 'h') now(); else if (k === '?') $('help').hidden = false; else return;
+  else if (k === 'Backspace') back(); else if (k === '[') turn(-1); else if (k === ']') turn(1); else if (k === 'h') now(); else if (k === '?') $('help').hidden = false; else if (k === 'n') $('note').focus(); else return;
   e.preventDefault(); });
 function back(){ stop(); places = places.slice(0, -1); show(); }
 function now(){ stop(); T0 = Date.now(); places = []; show(); }
 $('bBack').addEventListener('click', back); $('bNow').addEventListener('click', now); $('bEarlier').addEventListener('click', () => turn(-1)); $('bLater').addEventListener('click', () => turn(1));
 $('bHelp').addEventListener('click', () => { $('help').hidden = !$('help').hidden; }); $('help').addEventListener('click', () => { $('help').hidden = true; });
 // another known time: every time stands to it another way, so the same span is read again against it
-function setKnown(k, quiet){ const s = spanOf(places), m = when(mid(s[0], s[1])), w = width(s); known = k; for (const b of $('known').children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); stop(); places = quiet ? [] : again(s, m, w); show(); }
+function setKnown(k, quiet){ const s = spanOf(places), m = when(mid(s[0], s[1])), w = width(s), g = sentTo(); known = k; for (const b of $('known').children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); stop(); places = quiet ? [] : g ? resend(g) : again(s, m, w); show(); }
 for (const k in KNOWN) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = k; b.title = 'told against ' + (k === 'hour' ? 'an ' : 'a ') + k; b.addEventListener('click', () => setKnown(k)); $('known').appendChild(b); }
-function ask(text, quick){ const g = understood(text); $('go').classList.toggle('no', !g); if (g) goTo(g.t, g.w, quick); return g; }
+function ask(text, quick){ const g = understood(text); $('go').classList.toggle('no', !g); if (g) goTo(g.t, g.w, quick, true); return g; }
 $('go').addEventListener('input', () => $('go').classList.remove('no'));
 $('go').addEventListener('keydown', e => { if (e.key === 'Enter' && $('go').value.trim() && ask($('go').value)) $('go').blur(); });
+// a note is for where the dial stands when it is kept
+$('note').addEventListener('keydown', e => { if (e.key === 'Escape') { $('note').value = ''; $('note').blur(); } if (e.key !== 'Enter' || e.isComposing || !$('note').value.trim()) return; const h = here(); if (!h) return; const v = $('note').value; $('note').value = ''; $('note').blur(); setNote({ id: newId(), ...h }, v); if (!kept) $('note').value = v; });
+$('note').addEventListener('blur', () => { layout(); show(); });
+$('bNotes').addEventListener('click', () => { readNotes(); list(); $('told').textContent = 'Notes are kept in this browser and nowhere else.'; $('dlg').showModal(); });
+$('bShut').addEventListener('click', () => $('dlg').close()); $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+$('bOut').addEventListener('click', () => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify({ notes }, null, 1)], { type: 'application/json' })); a.href = u; a.download = 'calendar-notes.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); });
+$('bIn').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; const n = takeIn(await f.text()); list(); $('told').textContent = n < 0 ? 'That file could not be read.' : !kept ? 'This browser would not keep them.' : n === 1 ? '1 note taken in.' : n + ' notes taken in.'; });
+addEventListener('storage', e => { if (e.key === OURS || e.key === OLD || e.key === null) { readNotes(); show(); } });
 // now moves on while nothing is kept and no one is pointing
 setInterval(() => { if (!places.length && !anim && point < 0 && !document.hidden) { T0 = Date.now(); show(); } }, 15000);
-new ResizeObserver(() => { layout(); show(); }).observe(cv);
+new ResizeObserver(() => { layout(); show(); draw(performance.now()); }).observe(cv);   // drawn at once: a new size clears the picture, and the next frame is one blink late
 
-const q = new URLSearchParams(location.search); layout(); setKnown(q.get('known') in KNOWN ? q.get('known') : 'day', true); if (q.get('at')) ask(q.get('at'));
-window.__endless = { seek, spanOf, placeIn, when, said, howFar, lie, marks, understood, goTo, ask, turn, keep, setKnown, done, name, date, get K(){ return K; }, get places(){ return places; }, get T0(){ return T0; }, get known(){ return KNOWN[known]; }, set places(p){ stop(); places = p; show(); }, geom: () => ({ cx, cy, R }) };
+readNotes(); const q = new URLSearchParams(location.search); layout(); setKnown(q.get('known') in KNOWN ? q.get('known') : 'day', true); if (q.get('at')) ask(q.get('at'));
+window.__endless = { get notes(){ return notes; }, takeIn, saidNote, here, inSpan, seek, spanOf, placeIn, when, said, howFar, lie, marks, understood, goTo, ask, turn, keep, setKnown, done, name, date, get K(){ return K; }, get places(){ return places; }, get T0(){ return T0; }, get known(){ return KNOWN[known]; }, set places(p){ stop(); places = p; show(); }, geom: () => ({ cx, cy, R }) };
 </script>
 </body>
 </html>
